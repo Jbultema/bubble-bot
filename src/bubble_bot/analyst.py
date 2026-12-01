@@ -84,6 +84,10 @@ def fact_pack(state):
         "source": state.get("prior_run_id"),
         "type": "derived_metric",
     }
+    if state.get("market_date"):
+        facts["market.close"] = {"display": state["market_date"], "source": "Verified shared public-price export", "type": "market_close_date"}
+    facts["scope.controls"] = {"display": "Frozen research controls are not executed accounts or necessarily the promoted native strategy. Swing's monthly ETF control is distinct from its stock-shadow research. Shared price inputs are not independent evidence.",
+                                "source": "Portfolio Lab native telemetry export contract", "type": "system_scope_contract"}
     for row in state.get("financials", []):
         for metric in ("capex_to_revenue", "fcf_margin", "capex_yoy"):
             if not finite(row.get(metric)):
@@ -107,27 +111,35 @@ def fact_pack(state):
                             "as_of": row.get("observed"), "label": row["label"], "type": "ecosystem_computed_signal",
                             "qualification": row.get("qualification")}
     for bot in ecosystem.get("bots", []):
-        facts["bot." + bot["system"] + ".behavior"] = {
-            "display": f"{bot['label']}: selection cadence {bot['selection_cadence']}; last target change {bot.get('last_target_change')}; evidence close {bot.get('as_of')}; {bot.get('reason')}",
-            "source": "hash-bound Portfolio Lab close pack", "type": "model_rule_not_market_forecast",
-            "same_close": bot.get("latest_price_close_matches"), "eligible": bot.get("eligible_for_comparison")}
+        context = {"label": bot["label"], "source": "hash-bound Portfolio Lab close pack", "type": "model_rule_not_market_forecast",
+                   "same_close": bot.get("latest_price_close_matches"), "eligible": bot.get("eligible_for_comparison")}
+        for field, value in (("behavior", str(bot.get("reason", "Not supplied")).replace("_", " ")),
+                             ("cadence", bot["selection_cadence"]), ("target_change", bot.get("last_target_change")),
+                             ("evidence_close", bot.get("as_of"))):
+            facts[f"bot.{bot['system']}.{field}"] = {**context, "display": str(value) if value is not None else "Not supplied"}
     for row in ecosystem.get("macro", []):
         identifier = "macro.series." + row["Series"]
-        facts[identifier] = {"value": row["Latest"], "display": f"{row['Indicator']}: {row['Latest']:,.4g} in source units, observed {row['Observed']}; {row['Age / days']} calendar days before the price close",
-                             "source": row.get("Source"), "type": "current_revised_macro_level", "qualification": row["Vintage"]}
+        context = {"label": row["Indicator"], "observed": row["Observed"], "age_days": row["Age / days"],
+                   "source": row.get("Source"), "type": "current_revised_macro_level", "qualification": row["Vintage"],
+                   "units": "source units not independently verified; prefer unit-qualified derived macro metrics when quoting levels"}
+        facts[identifier] = {**context, "value": row["Latest"], "display": f"{row['Latest']:,.4g}"}
+        facts[identifier + ".date"] = {**context, "display": row["Observed"], "type": "observation_date_not_release_date"}
     for i, row in enumerate(ecosystem.get("positioning", [])):
-        values = []
+        context = {"ticker": row["ticker"], "report_date": row["report_date"], "timing_quality": row["timing_quality"],
+                   "fresh_flag": row.get("fresh"), "source": "Position Bot captured CFTC research panel", "type": "positioning_context_not_percentile"}
         for metric, label in (("asset_net_fraction_open_interest", "asset net / open interest"), ("fast_net_fraction_open_interest", "fast net / open interest")):
             value = row.get(metric)
-            values.append(f"{label} {value:.1%}" if finite(value) else label + " unavailable")
-        facts[f"position.{i}"] = {"display": f"{row['ticker']} report {row['report_date']}: {'; '.join(values)}; timing {row['timing_quality']}; fresh flag {row.get('fresh')}",
-                                   "source": "Position Bot captured CFTC research panel", "type": "positioning_context_not_percentile"}
+            facts[f"position.{i}.{metric}"] = {**context, "label": label, "display": f"{value:.1%}" if finite(value) else "Unavailable"}
+        facts[f"position.{i}.date"] = {**context, "display": row["report_date"]}
     for i, row in enumerate(ecosystem.get("news", [])[:20]):
         facts[f"news.{i}"] = {"display": row["title"], "source": row.get("url"), "type": "attributed_report",
                                "available_at": row["available_at"], "coverage": row["coverage"], "content_kind": row["content_kind"]}
     for i, row in enumerate(ecosystem.get("cycle_tracker", [])[:3]):
-        facts[f"cycle.{i}"] = {"display": f"Stored structured phase {row['phase']} on {row['market_date']}; accompanying prose phase {row['prose_phase']}; conflict {row['phase_conflict']}",
-                                "source": "Trade Bot Cycle Tracker captured export", "type": "uncalibrated_market_path_heuristic"}
+        context = {"market_date": row["market_date"], "phase": row["phase"], "prose_phase": row["prose_phase"], "phase_conflict": row["phase_conflict"],
+                   "source": "Trade Bot Cycle Tracker captured export", "type": "uncalibrated_market_path_heuristic"}
+        for field, value in (("phase", str(row["phase"]).replace("_", " ")), ("prose_phase", str(row["prose_phase"]).replace("_", " ")),
+                             ("date", row["market_date"])):
+            facts[f"cycle.{i}.{field}"] = {**context, "display": value}
     history = state.get("historical_research", {})
     if history:
         facts["history.quality"] = {"display": history.get("qualification", "Retrospective hypothesis replay, not original predictions"),

@@ -59,7 +59,7 @@ def portfolio_figure(prices, returns, cash, start, end, catalog):
     dates = calendar().sessions_in_range(start, end).tz_localize(None)
     names = {r["name"]: r.get("label", r["name"]) for r in catalog}
     figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=.16,
-                           row_heights=[.65, .35], subplot_titles=("Portfolio and market returns from the same first close", "Recorded cash / T-bill allocation"))
+                           row_heights=[.65, .35], subplot_titles=("Portfolio & benchmark returns", "Cash / T-bill allocation"))
     colors = ["#177a6e", "#b85b3e", "#5c6380", "#a17b13", "#286a9a", "#a14066", "#526451"]
     shown = 0
     for name in returns:
@@ -198,7 +198,7 @@ def render(root):
     start, end = pd.Timestamp(registry.start_date), pd.Timestamp(registry.end_date)
     shown_end = end if reveal else selected
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=.14, row_heights=[.65, .35],
-                        subplot_titles=("Market path from first covered close", "Then-available economic warning states"))
+                        subplot_titles=("Market return since first close", "Economic warning states"))
     for market in dict.fromkeys([record.market, "SPY", "QQQ"]):
         if market not in prices:
             continue

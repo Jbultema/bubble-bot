@@ -334,3 +334,22 @@ def test_grounded_analyst_cannot_invent_probability(prices):
     note = analyze(state)
     assert note["mode"] == "deterministic_evidence_note"
     assert "probability" not in note["note"]
+
+
+def test_ecosystem_tokens_are_scalar_with_separate_provenance(prices):
+    from bubble_bot.analyst import fact_pack
+
+    market = snapshot(prices, compute(prices))
+    state = assess(market, {"status": "unavailable"}, [])
+    state |= {"market": market, "credit": {"status": "unavailable"}, "run_id": "fixture", "analogs": {"matches": []}, "changes": [],
+        "ecosystem": {"bots": [{"system": "swing-trader", "label": "Swing ETF control", "selection_cadence": "monthly",
+                                   "reason": "scheduled_selection_held", "as_of": "2026-11-27", "last_target_change": "2026-10-30"}],
+                      "macro": [{"Series": "YIELD", "Latest": 2.79, "Indicator": "Real yield", "Observed": "2026-11-27",
+                                 "Age / days": 0, "Source": "https://example.org/yield", "Vintage": "revised capture"}],
+                      "cycle_tracker": [{"market_date": "2026-11-25", "phase": "early_unwind", "prose_phase": "normal_cycle", "phase_conflict": True}]}}
+    facts = fact_pack(state)
+    assert facts["macro.series.YIELD"]["display"] == "2.79"
+    assert facts["macro.series.YIELD"]["observed"] == "2026-11-27"
+    assert facts["bot.swing-trader.behavior"]["display"] == "scheduled selection held"
+    assert facts["cycle.0.phase"]["display"] == "early unwind"
+    assert facts["cycle.0.phase"]["phase_conflict"] is True
