@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import subprocess
+from urllib.parse import urlparse
 
 from bubble_bot.contracts import finite, key
 
@@ -18,6 +19,14 @@ Historical market similarity is not structural similarity or a countdown. Never 
 Return JSON {headline, sections:[{title, paragraphs:[{text,fact_ids}]}]} with substantive, plain prose.
 Cover changes, cross-asset confirmation, economic evidence, alternatives, historical placement,
 falsification, decisive next observations and Portfolio Lab relevance. No generic introduction or hype.
+Use ecosystem facts to explain macro, positioning, events and every bot's actual behavior.
+An unchanged monthly control is not a fresh risk-on decision; the Swing ETF control is not the stock-shadow strategy.
+Keep five-, twenty- and twenty-one-session windows distinct. Observed, publication and capture dates differ.
+Expose Cycle Tracker phase conflicts and dated captures; never turn its raw scores into confidence.
+A current level does not establish a change: words such as unchanged, repaired, improved or deteriorated require an explicit comparison in the supplied facts.
+Name the indicator whenever quoting a macro value; do not leave readers guessing which inflation or activity measure is being compared.
+Do not import claims from remembered history or the user's example narrative. Missing economic inputs remain unknown.
+Explain conditional implications for research positioning without account-specific allocation orders.
 """
 
 
@@ -57,7 +66,8 @@ def fact_pack(state):
                     "as_of": credit["observation_date"],
                 }
     for h in state["hypotheses"]:
-        facts[h["id"]] = {"display": h["assessment"], "source": h["evidence_ids"], "type": "analytical_assessment"}
+        facts[h["id"]] = {"display": h["assessment"], "name": h.get("name"), "thesis": h.get("thesis"),
+                          "falsifier": h.get("falsifier"), "source": h["evidence_ids"], "type": "analytical_assessment"}
     facts["quality"] = {
         "display": "Structural coverage is incomplete; no calibrated scenario probabilities or allocation authority",
         "source": state["run_id"],
@@ -86,6 +96,64 @@ def fact_pack(state):
                 "scope": "consolidated",
                 "period_end": row["period_end"],
             }
+    ecosystem = state.get("ecosystem", {})
+    for row in ecosystem.get("facts", []):
+        value = row.get("value")
+        if not finite(value):
+            continue
+        unit = row.get("unit")
+        display = f"{value:+.1%}" if unit == "percent" else f"{value*100:+.1f} pp" if unit == "percentage_points" else f"{value:+.1f} bp" if unit == "basis_points" else f"{value:,.3g}"
+        facts[row["id"]] = {"value": value, "display": display, "source": row.get("source"),
+                            "as_of": row.get("observed"), "label": row["label"], "type": "ecosystem_computed_signal",
+                            "qualification": row.get("qualification")}
+    for bot in ecosystem.get("bots", []):
+        facts["bot." + bot["system"] + ".behavior"] = {
+            "display": f"{bot['label']}: selection cadence {bot['selection_cadence']}; last target change {bot.get('last_target_change')}; evidence close {bot.get('as_of')}; {bot.get('reason')}",
+            "source": "hash-bound Portfolio Lab close pack", "type": "model_rule_not_market_forecast",
+            "same_close": bot.get("latest_price_close_matches"), "eligible": bot.get("eligible_for_comparison")}
+    for row in ecosystem.get("macro", []):
+        identifier = "macro.series." + row["Series"]
+        facts[identifier] = {"value": row["Latest"], "display": f"{row['Indicator']}: {row['Latest']:,.4g} in source units, observed {row['Observed']}; {row['Age / days']} calendar days before the price close",
+                             "source": row.get("Source"), "type": "current_revised_macro_level", "qualification": row["Vintage"]}
+    for i, row in enumerate(ecosystem.get("positioning", [])):
+        values = []
+        for metric, label in (("asset_net_fraction_open_interest", "asset net / open interest"), ("fast_net_fraction_open_interest", "fast net / open interest")):
+            value = row.get(metric)
+            values.append(f"{label} {value:.1%}" if finite(value) else label + " unavailable")
+        facts[f"position.{i}"] = {"display": f"{row['ticker']} report {row['report_date']}: {'; '.join(values)}; timing {row['timing_quality']}; fresh flag {row.get('fresh')}",
+                                   "source": "Position Bot captured CFTC research panel", "type": "positioning_context_not_percentile"}
+    for i, row in enumerate(ecosystem.get("news", [])[:20]):
+        facts[f"news.{i}"] = {"display": row["title"], "source": row.get("url"), "type": "attributed_report",
+                               "available_at": row["available_at"], "coverage": row["coverage"], "content_kind": row["content_kind"]}
+    for i, row in enumerate(ecosystem.get("cycle_tracker", [])[:3]):
+        facts[f"cycle.{i}"] = {"display": f"Stored structured phase {row['phase']} on {row['market_date']}; accompanying prose phase {row['prose_phase']}; conflict {row['phase_conflict']}",
+                                "source": "Trade Bot Cycle Tracker captured export", "type": "uncalibrated_market_path_heuristic"}
+    history = state.get("historical_research", {})
+    if history:
+        facts["history.quality"] = {"display": history.get("qualification", "Retrospective hypothesis replay, not original predictions"),
+                                     "source": "Bubble Bot hash-bound historical lab", "type": "research_qualification"}
+        facts["history.coverage"] = {"display": f"{history['episodes']} cases, {history['weekly_origins']} weekly origins, {history['sensitivity_configs']} fixed sensitivity configurations; {history['economic_labels_resolved']} economic labels resolved; {history['quarantined_rows']} suspect source cells excluded; no prospective forecasts",
+                                      "source": history.get("manifest_sha256"), "type": "historical_research_coverage"}
+        facts["history.rules"] = {"display": "Demand / housing-activity rollover, utilization pressure, supply accumulation and sector lending standards; confirmed deterioration requires multiple observed dimensions. Housing starts are a construction-activity proxy, not measured homebuyer demand. Related cases and shared outcomes are not independent samples.",
+                                   "source": "Frozen retrospective economic-mechanism protocol", "type": "mechanism_and_proxy_qualification"}
+        for i, row in enumerate(history.get("cases", [])):
+            warnings = []
+            for rule in ("demand_rollover", "utilization_pressure", "supply_pressure", "financing_tightening", "confirmed_deterioration"):
+                first = row.get(rule + ".first")
+                if not first:
+                    continue
+                lead = row.get(rule + ".lead_days_to_peak")
+                timing = f"; {lead:+.0f} calendar days before realized price peak (negative means after)" if finite(lead) else "; price-peak timing unavailable"
+                warnings.append(rule.replace("_", " ") + " first " + first + timing + "; active at first assessable close " + str(row.get(rule + ".left_censored")))
+            facts[f"history.case.{i}"] = {"display": row["episode"] + ": " + ("; ".join(warnings) or "No tested economic warning assessable or triggered") + "; economic label resolved " + str(row.get("economic_label_resolved")),
+                                           "source": history.get("manifest_sha256"), "type": "retrospective_mechanism_result_not_forecast"}
+        for i, row in enumerate(history.get("placement", {}).get("matches", [])[:6]):
+            context = {"episode": row["episode"], "origin": row["date"], "market": row["market"], "horizon_sessions": history["placement"]["horizon"],
+                       "source": "Availability-matured historical price comparison", "type": "descriptive_analogy_not_forecast"}
+            for metric, display in (("case", row["episode"].replace("_", " ")), ("date", row["date"]),
+                                    ("return", f"{row['outcome']['return']:+.1%}"), ("loss", f"{row['outcome']['additional_drawdown']:.1%}"),
+                                    ("distance", f"{row['distance']:.2f}"), ("horizon", str(history["placement"]["horizon"]))):
+                facts[f"history.match.{i}.{metric}"] = {**context, "display": display}
     return facts
 
 
@@ -118,7 +186,7 @@ def baseline(state, facts):
             "paragraphs": [
                 paragraph(
                     f"Sector participation is {token('breadth.long')} above long-term averages. RSP returned {token('RSP.r20')} "
-                    f"over twenty sessions and outperformed SPY by {token('RSP.relative20')} in return-difference terms. "
+                    f"over twenty sessions; its return difference versus SPY was {token('RSP.relative20')}. "
                     "Relative resilience only represents a genuine destination for capital when absolute returns and participation also hold. "
                     "This separates rotation away from concentrated leadership from indiscriminate liquidation.",
                     ["breadth.long", "RSP.r20", "RSP.relative20"],
@@ -131,7 +199,9 @@ def baseline(state, facts):
                 paragraph(
                     (
                         f"Broad high-yield spreads stand at {token('credit.level')}, changing {token('credit.change')} over twenty observations. "
-                        "Spread widening alongside equity damage raises concern beyond one equity group. "
+                        + ("Widening alongside equity damage raises concern beyond one equity group. "
+                           if (state["credit"].get("change_20_bp") or 0) > 0
+                           else "This observation alone does not confirm worsening broad financing pressure. ")
                         if "credit.level" in facts
                         else "Fresh broad-credit evidence is missing. "
                     )
@@ -258,10 +328,24 @@ def command_call(command, payload):
     return json.loads(result.stdout)
 
 
-def analyze(state):
+def analyze(state, *, root=None):
     facts = fact_pack(state)
     note = validate_note(baseline(state, facts), facts)
     mode, review, error = "deterministic_evidence_note", None, None
+    if root is not None:
+        from bubble_bot.analyst_runtime import config, reviewed_note
+
+        if config(root):
+            try:
+                note, review = reviewed_note(root, facts, PROMPT)
+                mode = "codex_analyst_separate_skeptical_review"
+            except (ValueError, KeyError, TypeError, subprocess.SubprocessError, OSError) as exc:
+                error = "Codex analysis failed; deterministic fallback retained: " + type(exc).__name__
+                if isinstance(exc, ValueError):
+                    error += ": " + str(exc)
+            return {"mode": mode, "note": note, "facts": facts, "evidence_sha256": key(facts), "review": review,
+                    "error": error, "qualification": "Evidence-bound model analysis with separately invoked model review, not independent human verification or demonstrated forecast skill."
+                    if mode == "codex_analyst_separate_skeptical_review" else "Deterministic fallback; no reviewed model note was accepted for this assessment. No demonstrated forecast skill."}
     command = os.getenv("BUBBLE_BOT_ANALYST_COMMAND")
     reviewer = os.getenv("BUBBLE_BOT_REVIEWER_COMMAND")
     if command and reviewer:
@@ -308,7 +392,13 @@ def markdown(analysis):
                 }
             )
             if sources:
-                lines.extend(["Sources: " + ", ".join(f"[Primary observation]({url})" for url in sources), ""])
+                def source_label(url):
+                    parsed = urlparse(url)
+                    if parsed.netloc == "fred.stlouisfed.org" and "/series/" in parsed.path:
+                        return "FRED: " + parsed.path.rsplit("/", 1)[-1]
+                    return {"www.microsoft.com": "Microsoft investor relations", "ir.aboutamazon.com": "Amazon investor relations",
+                            "www.cnbc.com": "CNBC", "www.bbc.co.uk": "BBC", "nvidianews.nvidia.com": "NVIDIA newsroom"}.get(parsed.netloc, parsed.netloc)
+                lines.extend(["Sources: " + ", ".join(f"[{source_label(url)}]({url})" for url in sources), ""])
     return "\n".join(lines)
 
 

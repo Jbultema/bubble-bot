@@ -7,3 +7,4 @@ data/
 reports/
 .DS_Store
 .env
+config/analyst.json

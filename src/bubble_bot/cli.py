@@ -27,11 +27,14 @@ def main():
             "register-forecast",
             "evaluate-forecasts",
             "validate-history",
+            "research-hypotheses",
+            "capture-index-history",
             "create-scenario",
         ],
     )
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--workspace", type=Path, default=Path.home() / "repos/portfolio-lab")
+    parser.add_argument("--trade-root", type=Path, default=Path.home() / "repos/trade-bot")
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--context", type=Path)
     parser.add_argument("--file", type=Path)
@@ -40,7 +43,17 @@ def main():
     parser.add_argument("--refresh-sources", action="store_true")
     args = parser.parse_args()
     root = args.root.resolve()
-    if args.command == "validate-history":
+    if args.command == "research-hypotheses":
+        from bubble_bot.historical_lab import run_history
+
+        print(run_history(root, args.trade_root))
+    elif args.command == "capture-index-history":
+        import pandas as pd
+
+        from bubble_bot.history_sources import nasdaq_history
+
+        print(nasdaq_history(root / "data/history" / pd.Timestamp(now()).strftime("%Y%m%dT%H%M%S%fZ")))
+    elif args.command == "validate-history":
         from bubble_bot.validation import research
 
         print(research(root))

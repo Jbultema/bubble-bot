@@ -30,7 +30,7 @@ def main():
                 results.append({"viewport": size, "view": label, "status": "passed"})
                 print(size, label, "passed", flush=True)
 
-            for view in ("read", "damage", "economics", "scenarios", "history", "ledger"):
+            for view in ("read", "damage", "economics", "scenarios", "history", "ledger", "lab", "ecosystem"):
                 page.goto("http://127.0.0.1:8517/?view=" + view)
                 page.get_by_text("Advisory research only.", exact=False).wait_for(timeout=45000)
                 page.wait_for_timeout(800)
@@ -43,10 +43,21 @@ def main():
                 check(view)
                 if view == "economics":
                     assert "MSFT" in page.locator("body").inner_text() and "AMZN" in page.locator("body").inner_text()
+                if view == "lab":
+                    page.get_by_role("combobox", name="Historical case").click()
+                    page.get_by_role("combobox", name="Historical case").fill("semiconductor shortage")
+                    page.get_by_role("option", name="semiconductor shortage unwind 2021 2024", exact=True).click()
+                    page.wait_for_timeout(1800)
+                    assert page.locator(".js-plotly-plot").count() >= 2
+                    page.locator(".js-plotly-plot").first.scroll_into_view_if_needed()
+                    check("lab-warning-path")
+                    page.locator(".js-plotly-plot").last.scroll_into_view_if_needed()
+                    check("lab-portfolio-path")
                 options = {
                     "damage": ["Credit", "Breadth"],
                     "history": ["Warning usefulness", "Cycle Tracker"],
                     "ledger": ["Source ledger", "Thesis history", "Data quality"],
+                    "lab": ["Warning scorecards", "Historical placement", "Cycle Tracker audit", "Source quality"],
                 }.get(view, [])
                 for option in options:
                     page.get_by_text(option, exact=True).first.click()

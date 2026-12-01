@@ -27,7 +27,8 @@ p,li,button,label{letter-spacing:0!important}
 [data-testid="stBaseButton-primary"]{background:#19786c;border-color:#19786c}
 @media(max-width:640px){.block-container{padding:1rem .85rem 3rem}
 [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
-[data-testid="stColumn"]{min-width:100%!important}}
+[data-testid="stColumn"]{min-width:100%!important}
+[data-testid="stHorizontalBlock"]:has(>[data-testid="stColumn"] [data-testid="stMetric"])>[data-testid="stColumn"]{min-width:calc(50% - .5rem)!important;flex:1 1 calc(50% - .5rem)!important}}
 </style>""",
     unsafe_allow_html=True,
 )
@@ -39,6 +40,8 @@ VIEWS = {
     "economics": "Capital economics",
     "scenarios": "Scenarios & transmission",
     "history": "Historical evidence",
+    "lab": "Hypothesis replay lab",
+    "ecosystem": "Cross-bot evidence",
     "ledger": "Evidence & accountability",
 }
 with st.sidebar:
@@ -141,8 +144,11 @@ if chosen == "read":
         st.caption("Total-return-adjusted shared price series · Same displayed starting close · Past half-year")
     with right:
         note_sections(analysis["note"]["sections"][1:3])
-    with st.expander("Full investment-cycle assessment", expanded=False):
-        note_sections(analysis["note"]["sections"][3:])
+    note_sections(analysis["note"]["sections"][3:])
+    if analysis.get("error"):
+        st.warning(analysis["error"])
+    if isinstance(analysis.get("review"), dict) and analysis["review"].get("accepted"):
+        st.caption("Analyst note passed a separate, evidence-bound Codex skeptical-review session. This is model review, not independent human verification or a forecast-skill score.")
     st.subheader("The next observations with real decision value")
     for title, detail in [
         (
@@ -413,6 +419,40 @@ elif chosen == "history":
             with st.expander("Source readout and qualifications"):
                 st.text(records[0].get("readout", ""))
         st.caption("No prospective skill score is claimed from stored research replays.")
+elif chosen == "lab":
+    from bubble_bot.history_ui import render as render_history_lab
+
+    render_history_lab(ROOT)
+elif chosen == "ecosystem":
+    context = state.get("ecosystem", {})
+    st.header("What the whole research system is actually saying")
+    st.caption(f"Ecosystem close {context.get('as_of_session', 'unavailable')} versus Bubble Bot price close {state['market_date']}. Related price models are not independent confirmations.")
+    st.subheader("Bot behavior and timing")
+    bot_frame = pd.DataFrame(context.get("bots", []))
+    if len(bot_frame):
+        fields = ["label", "equity_risk_proxy", "cash", "cash_change_5", "cash_change_21", "selection_cadence", "last_target_change", "reason"]
+        st.dataframe(bot_frame.reindex(columns=fields), hide_index=True, width="stretch", column_config={k: st.column_config.NumberColumn(format="percent") for k in ("equity_risk_proxy", "cash", "cash_change_5", "cash_change_21")})
+    st.subheader("Cycle Tracker agreement and contradictions")
+    st.dataframe(pd.DataFrame(context.get("cycle_tracker", [])), hide_index=True, width="stretch")
+    if any(r.get("phase_conflict") for r in context.get("cycle_tracker", [])):
+        st.warning("Cycle Tracker's stored structured phase and accompanying prose disagree. Bubble Bot does not turn either into a confidence score.")
+    st.subheader("All captured macro indicators")
+    macro = pd.DataFrame(context.get("macro", []))
+    query = st.text_input("Find a macro series", key="ecosystem_macro_search")
+    if len(macro):
+        if query:
+            macro = macro.loc[macro[["Series", "Indicator", "Category"]].astype(str).apply(lambda col: col.str.contains(query, case=False, regex=False)).any(axis=1)]
+        st.dataframe(macro, hide_index=True, width="stretch", height=360, column_config={"Source": st.column_config.LinkColumn()})
+    st.subheader("Positioning")
+    st.dataframe(pd.DataFrame(context.get("positioning", [])), hide_index=True, width="stretch")
+    st.caption("Net / open-interest fractions are not historical percentiles; scheduled publication times are not verified historical release times.")
+    st.subheader("Relevant reported events")
+    for row in context.get("news", []):
+        st.markdown("**" + row["title"] + "**")
+        st.caption(str(row["available_at"]) + " | " + str(row["coverage"]) + " | " + str(row["content_kind"]))
+        st.link_button("Reported source", row["url"], icon=":material/open_in_new:", key="eco_" + row["url"])
+    st.subheader("Coverage and limits")
+    st.dataframe(pd.DataFrame(context.get("coverage", [])), hide_index=True, width="stretch")
 else:
     st.header("Every conclusion should survive an evidence check")
     a, b, c = st.columns(3)

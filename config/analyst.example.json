@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "provider": "authenticated_codex",
+  "public_evidence_transfer_approved": false,
+  "timeout_seconds": 240
+}

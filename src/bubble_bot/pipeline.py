@@ -179,7 +179,26 @@ def _run(root, workspace, *, bundle, context, refresh_sources, cadence):
         }
     else:
         state["market_changes"] = {}
-    analysis = analyze(state)
+    from bubble_bot.ecosystem import capture as ecosystem_capture
+
+    try:
+        state["ecosystem"] = ecosystem_capture(workspace, state["market_date"], at=captured, context=context)
+    except (ValueError, OSError, KeyError) as exc:
+        state["ecosystem"] = {"coverage": [{"System": "ecosystem", "Status": "unavailable", "Limit": type(exc).__name__}], "facts": []}
+    try:
+        from bubble_bot.historical_lab import read_history
+
+        historical_folder, _historical_meta = read_history(root)
+        summary = json.loads((historical_folder / "summary.json").read_text())
+        state["historical_research"] = {**summary, "manifest_sha256": digest(historical_folder / "manifest.json"),
+                                        "placement": json.loads((historical_folder / "historical_placement.json").read_text()),
+                                        "cases": json.loads(pd.read_csv(historical_folder / "episodes.csv").to_json(orient="records"))}
+    except (OSError, ValueError, KeyError):
+        state["historical_research"] = {}
+    analysis = analyze(state, root=root)
+    state["narration"] = {"mode": analysis["mode"], "evidence_sha256": analysis["evidence_sha256"],
+                          "review_accepted": bool(isinstance(analysis.get("review"), dict) and analysis["review"].get("accepted")),
+                          "qualification": analysis["qualification"], "markdown": markdown(analysis), "error": analysis.get("error")}
     write_json(folder / "state.json", state)
     write_json(folder / "analysis.json", analysis)
     write_json(folder / "shared_context.json", inputs)

@@ -26,6 +26,8 @@ Dashboard: http://localhost:8517. Portfolio Lab: http://localhost:8512. Portfoli
 - Two interpretable historical market-similarity methods, mature-outcome purging, recovery/control episodes, common-cohort warning diagnostics and chronological comparisons with unconditional baselines.
 - Frozen, explicitly registered prospective QQQ drawdown calls, session-correct evaluation, sealed outcomes and optional explicitly elicited probabilities. No historical reconstruction is inserted as an original forecast.
 - Desktop/mobile dashboard: current assessment, market/credit, capital economics, scenarios, historical evidence and accountability.
+- Availability-bounded historical hypothesis lab: fifteen economic cases, expansion controls, source-byte receipts, quarantined cells, nine fixed publication-lag/threshold sensitivities, false alarms, misses, benchmark returns, and a separate reconstructed Cycle Tracker audit.
+- Public-only ecosystem evidence from Portfolio Lab: all captured macro series, native operating facts, frozen trading controls, positioning, dated news, and explicit phase conflicts. A reviewed narrative remains advisory, never a new allocation vote.
 
 ## Research Status
 
@@ -47,6 +49,8 @@ Missing inputs remain visible: AI issuer spreads/project terms, private financin
 .venv/bin/bubble-bot create-scenario --file scenario.json
 .venv/bin/bubble-bot historical-analogs
 .venv/bin/bubble-bot validate-history
+.venv/bin/bubble-bot capture-index-history
+.venv/bin/bubble-bot research-hypotheses --trade-root ../trade-bot
 .venv/bin/bubble-bot register-forecast --horizon 60 --loss-threshold .10
 .venv/bin/bubble-bot evaluate-forecasts
 .venv/bin/bubble-bot publish-state
@@ -65,3 +69,5 @@ Prospective registration is refused with stale price evidence. Calls originate f
 Browser QA uses installed Google Chrome on macOS and never presses refresh, forecast-registration or scenario-save controls. Generated captures, SQLite evidence, historical artifacts and browser screenshots remain local under ignored `data/` and `reports/`.
 
 See [Architecture and Boundaries](docs/architecture.md), [Research Protocol](docs/research_protocol.md), and [Analyst Protocol](docs/analyst_protocol.md).
+
+See [Historical Hypothesis Lab](docs/historical_hypothesis_lab.md) for study definitions, initial findings, and the explicitly approved Codex analyst workflow.
