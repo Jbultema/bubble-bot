@@ -26,6 +26,7 @@ p,li,button,label{letter-spacing:0!important}
 [data-testid="stExpander"]{border-radius:5px!important;box-shadow:none!important}
 [data-testid="stBaseButton-primary"]{background:#19786c;border-color:#19786c}
 @media(max-width:640px){.block-container{padding:1rem .85rem 3rem}
+[data-testid="stPlotlyChart"] .modebar-container{display:none!important}
 [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
 [data-testid="stColumn"]{min-width:100%!important}
 [data-testid="stHorizontalBlock"]:has(>[data-testid="stColumn"] [data-testid="stMetric"])>[data-testid="stColumn"]{min-width:calc(50% - .5rem)!important;flex:1 1 calc(50% - .5rem)!important}}
